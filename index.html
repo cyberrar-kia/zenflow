@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Zenflow — BPH Prescription Counter</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --blue: #0033CC;
+    --orange: #FF4F1F;
+    --white: #FFFFFF;
+    --light: #E8EDFF;
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    width:100%; height:100%;
+    background: var(--blue);
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .screen {
+    width:100vw; height:100vh;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    position:relative;
+    padding: 40px 60px;
+  }
+
+  /* Subtle grid overlay */
+  .screen::before {
+    content:'';
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events:none;
+  }
+
+  /* Logo */
+  .logo {
+    position:absolute;
+    top:36px; left:50%;
+    transform:translateX(-50%);
+    display:flex; align-items:center; gap:12px;
+  }
+  .logo-icon {
+    width:42px; height:42px;
+    background: var(--orange);
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; font-weight:700; color:white;
+    font-family:'Courier Prime', monospace;
+  }
+  .logo-text {
+    font-family:'Courier Prime', monospace;
+    font-size:28px; font-weight:700;
+    color:white; letter-spacing:-0.5px;
+  }
+
+  /* Main content */
+  .content {
+    display:flex; flex-direction:column;
+    align-items:center; gap:0;
+    position:relative; z-index:1;
+  }
+
+  .headline {
+    font-size: clamp(20px, 2.5vw, 32px);
+    font-weight:400; color:white;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    text-align:center;
+    margin-bottom: 16px;
+    font-family:'Courier Prime', monospace;
+    opacity:0.9;
+  }
+
+  .counter-wrap {
+    position:relative;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  .counter {
+    font-family:'Courier Prime', monospace;
+    font-size: clamp(160px, 22vw, 280px);
+    font-weight:700;
+    color: var(--orange);
+    line-height:1;
+    letter-spacing:-4px;
+    text-shadow:
+      0 0 80px rgba(255,79,31,0.4),
+      0 0 160px rgba(255,79,31,0.15);
+    transition: transform 0.06s ease;
+  }
+
+  .counter.bump {
+    transform: scale(1.04);
+  }
+
+  .and-counting {
+    display:flex; flex-direction:column; align-items:center;
+    margin-top:8px; gap:2px;
+  }
+  .and-counting .dots {
+    font-size: clamp(22px, 3vw, 38px);
+    color:white; opacity:0.8;
+    font-family:'Courier Prime', monospace;
+    letter-spacing:0.15em;
+  }
+  .and-counting .counting-text {
+    font-size: clamp(22px, 3vw, 38px);
+    color: var(--orange);
+    font-family:'Courier Prime', monospace;
+    font-weight:700;
+    letter-spacing:0.05em;
+  }
+
+  .subtext {
+    margin-top: 28px;
+    font-size: clamp(14px, 1.8vw, 22px);
+    color:white; opacity:0.85;
+    text-align:center;
+    max-width:820px;
+    line-height:1.6;
+    font-family:'Courier Prime', monospace;
+    letter-spacing:0.02em;
+  }
+  .subtext sup { font-size:0.65em; opacity:0.7; }
+
+  /* Pulse ring on counter update */
+  .pulse-ring {
+    position:absolute;
+    width:100%; height:100%;
+    border-radius:50%;
+    border:3px solid rgba(255,79,31,0.4);
+    animation: none;
+    pointer-events:none;
+  }
+  .pulse-ring.active {
+    animation: pulse-out 0.5s ease-out forwards;
+  }
+  @keyframes pulse-out {
+    0%   { transform:scale(0.8); opacity:0.8; }
+    100% { transform:scale(1.4); opacity:0; }
+  }
+
+  /* Controls */
+  .controls {
+    position:absolute;
+    bottom:32px; left:50%;
+    transform:translateX(-50%);
+    display:flex; gap:16px; align-items:center;
+  }
+  .btn {
+    background:rgba(255,255,255,0.1);
+    border:1px solid rgba(255,255,255,0.25);
+    color:white;
+    font-family:'Courier Prime', monospace;
+    font-size:14px; font-weight:700;
+    letter-spacing:0.1em; text-transform:uppercase;
+    padding:10px 28px;
+    border-radius:4px;
+    cursor:pointer;
+    transition:all 0.2s;
+  }
+  .btn:hover {
+    background:rgba(255,255,255,0.18);
+    border-color:rgba(255,255,255,0.5);
+  }
+  .btn.pause { background:rgba(255,79,31,0.2); border-color:var(--orange); color:var(--orange); }
+  .btn.pause:hover { background:rgba(255,79,31,0.35); }
+
+  /* Footnote */
+  .footnote {
+    position:absolute;
+    bottom:80px; left:50%;
+    transform:translateX(-50%);
+    font-size:11px;
+    color:rgba(255,255,255,0.4);
+    font-family:'DM Sans', sans-serif;
+    white-space:nowrap;
+    letter-spacing:0.02em;
+  }
+
+  /* Rate indicator */
+  .rate-badge {
+    position:absolute;
+    top:36px; right:48px;
+    background:rgba(255,79,31,0.15);
+    border:1px solid rgba(255,79,31,0.35);
+    border-radius:4px;
+    padding:8px 16px;
+    display:flex; flex-direction:column; align-items:flex-end; gap:2px;
+  }
+  .rate-label { font-size:10px; color:rgba(255,255,255,0.5); letter-spacing:0.1em; text-transform:uppercase; }
+  .rate-value { font-size:15px; font-weight:700; color:var(--orange); font-family:'Courier Prime', monospace; }
+
+  /* Tick line at bottom */
+  .ticker-line {
+    position:absolute;
+    bottom:0; left:0; right:0;
+    height:3px;
+    background:rgba(255,255,255,0.06);
+    overflow:hidden;
+  }
+  .ticker-fill {
+    height:100%;
+    background: linear-gradient(90deg, var(--orange), #FF8C5A);
+    width:0%;
+    transition: width 1.4s linear;
+  }
+
+  /* Entrance animation */
+  @keyframes fade-up {
+    from { opacity:0; transform:translateY(20px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  .content > * {
+    animation: fade-up 0.8s ease both;
+  }
+  .headline      { animation-delay: 0.1s; }
+  .counter-wrap  { animation-delay: 0.25s; }
+  .and-counting  { animation-delay: 0.4s; }
+  .subtext       { animation-delay: 0.55s; }
+</style>
+</head>
+<body>
+
+<div class="screen">
+
+  <!-- Logo -->
+  <div class="logo">
+    <div class="logo-icon">Z</div>
+    <div class="logo-text">zenflow</div>
+  </div>
+
+  <!-- Rate badge -->
+  <div class="rate-badge">
+    <span class="rate-label">Rate</span>
+    <span class="rate-value">+1 / 1.4s</span>
+  </div>
+
+  <!-- Main content -->
+  <div class="content">
+    <div class="headline">Estimated BPH Prescriptions<br>written during AUA:</div>
+
+    <div class="counter-wrap">
+      <div class="pulse-ring" id="pulseRing"></div>
+      <div class="counter" id="counter">0</div>
+    </div>
+
+    <div class="and-counting">
+      <span class="dots">...and</span>
+      <span class="counting-text">counting</span>
+    </div>
+
+    <p class="subtext">
+      A BPH prescription is written every 1.4 seconds<sup>1</sup>.
+      A better path forward starts with treatment beyond chronic medication
+    </p>
+  </div>
+
+  <!-- Footnote -->
+  <div class="footnote">
+    1. Assumes 31,536,000 seconds in a year &amp; 25M BPH prescriptions/year in the US alone.
+    Tamsulosin accounted for 22,898,080 prescriptions — https://clincalc.com/DrugStats/Drugs/Tamsulosin
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn pause" id="pauseBtn" onclick="togglePause()">⏸ Pause</button>
+    <button class="btn" onclick="resetCounter()">↺ Reset</button>
+  </div>
+
+  <!-- Tick progress line -->
+  <div class="ticker-line">
+    <div class="ticker-fill" id="tickerFill"></div>
+  </div>
+
+</div>
+
+<script>
+  let count = 0;
+  let paused = false;
+  let interval = null;
+  let tickerTimeout = null;
+
+  const counterEl = document.getElementById('counter');
+  const pauseBtn  = document.getElementById('pauseBtn');
+  const pulseRing = document.getElementById('pulseRing');
+  const tickerFill = document.getElementById('tickerFill');
+
+  function animateTicker() {
+    tickerFill.style.transition = 'none';
+    tickerFill.style.width = '0%';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        tickerFill.style.transition = 'width 1.4s linear';
+        tickerFill.style.width = '100%';
+      });
+    });
+  }
+
+  function tick() {
+    count++;
+    counterEl.textContent = count.toLocaleString();
+
+    // Bump animation
+    counterEl.classList.remove('bump');
+    void counterEl.offsetWidth;
+    counterEl.classList.add('bump');
+    setTimeout(() => counterEl.classList.remove('bump'), 100);
+
+    // Pulse ring
+    pulseRing.classList.remove('active');
+    void pulseRing.offsetWidth;
+    pulseRing.classList.add('active');
+
+    // Ticker
+    animateTicker();
+  }
+
+  function startCounter() {
+    if (interval) clearInterval(interval);
+    animateTicker();
+    interval = setInterval(tick, 1400);
+  }
+
+  function togglePause() {
+    paused = !paused;
+    if (paused) {
+      clearInterval(interval);
+      tickerFill.style.transition = 'none';
+      pauseBtn.innerHTML = '▶ Resume';
+      pauseBtn.style.background = 'rgba(255,255,255,0.12)';
+      pauseBtn.style.color = 'white';
+      pauseBtn.style.borderColor = 'rgba(255,255,255,0.3)';
+    } else {
+      pauseBtn.innerHTML = '⏸ Pause';
+      pauseBtn.style.background = 'rgba(255,79,31,0.2)';
+      pauseBtn.style.color = '#FF4F1F';
+      pauseBtn.style.borderColor = '#FF4F1F';
+      startCounter();
+    }
+  }
+
+  function resetCounter() {
+    clearInterval(interval);
+    paused = false;
+    count = 0;
+    counterEl.textContent = '0';
+    pauseBtn.innerHTML = '⏸ Pause';
+    pauseBtn.style.background = 'rgba(255,79,31,0.2)';
+    pauseBtn.style.color = '#FF4F1F';
+    pauseBtn.style.borderColor = '#FF4F1F';
+    startCounter();
+  }
+
+  // Start on load
+  window.addEventListener('load', () => {
+    setTimeout(startCounter, 800);
+  });
+
+  // Fullscreen on F key or double-click
+  document.addEventListener('dblclick', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+    } else {
+      document.exitFullscreen();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+    if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    if (e.key === 'r' || e.key === 'R') resetCounter();
+  });
+</script>
+</body>
+</html>
